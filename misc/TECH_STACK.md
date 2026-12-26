@@ -1,0 +1,62 @@
+# Tech Stack
+
+Ticketing System (User Onboarding & Role Management Module): users sign in via Google SSO, complete a one-time registration with their Employee ID and Department/Role, and await Admin approval before accessing their respective dashboards.
+
+**Status:** planned. Nothing is installed yet. Versions are aligned with the latest published on 23 December 2026; exact versions will be pinned when the project is set up.
+
+## Overview
+
+| Layer | Choice |
+|---|---|
+| Backend | Python 3.14, FastAPI |
+| Frontend | React, TypeScript, Vite |
+| Database | SQLite, through SQLAlchemy |
+| Login | Google Sign-In (OpenID Connect / SSO) |
+| Email Notifications | Google SMTP / `aiosmtplib` (Approval confirmation and rejection feedback emails) |
+
+## Backend
+
+| Library | Version | License | Used for |
+|---|---|---|---|
+| FastAPI | 0.168.4 | MIT | REST API and routing |
+| Uvicorn | 0.58.0 | BSD-3-Clause | Running the ASGI server |
+| SQLAlchemy | 2.1.10 | MIT | Database models (`Users`, `Roles`, `Feedbacks`), relationships, and audit columns |
+| Pydantic | 2.14.4 | MIT | Validating registration payloads, employee IDs, and API responses |
+| pydantic-settings | 2.16.4 | MIT | Loading Google OAuth credentials, SMTP settings, and secrets from `.env` |
+
+### Login & Security
+
+| Library | Version | License | Used for |
+|---|---|---|---|
+| Authlib | 1.10.0 | BSD-3-Clause | Google SSO authentication flow |
+| HTTPX | 0.29.0 | BSD-3-Clause | Authlib's HTTP requests to Google; also used in API tests |
+| itsdangerous | 2.2.0 | BSD | Signing secure HTTP-only session cookies |
+
+### Notifications
+
+| Library | Version | License | Used for |
+|---|---|---|---|
+| aiosmtplib | 3.0.2 | MIT | Sending asynchronous approval and rejection emails via Google SMTP |
+
+## Frontend
+
+| Library | Version | License | Used for |
+|---|---|---|---|
+| React and React DOM | 19.3.1 | MIT | User interface (SSO screen, Registration modal, Dashboards) |
+| TypeScript | 7.1.2 | Apache-2.0 | Type checking |
+| Vite | 8.4.5 | MIT | Development server and production builds |
+| React Router | 8.5.5 | MIT | Role-based page navigation (`/admin`, `/support`, `/employee`) |
+| TanStack Query | 5.108.9 | MIT | Fetching roles, pending approvals, and caching user session state |
+| Tailwind CSS | 4.3.5 | MIT | Styling |
+
+Supporting packages: `@vitejs/plugin-react`, `@tailwindcss/vite`, `@types/react`, and `@types/react-dom`.
+
+## What You Need to Run It
+
+- Python 3.14
+- Node.js 22.22 or later (24 or 26 recommended)
+- A Google OAuth Client ID and Secret (configured in Google Cloud Console)
+- Google SMTP credentials (a Gmail address with 2-Step Verification and a 16-character App Password)
+- Internet access for Google SSO and SMTP
+
+SQLite comes built into Python, so there is no separate database server to install.

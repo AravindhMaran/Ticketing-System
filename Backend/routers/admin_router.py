@@ -1,0 +1,90 @@
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from database.database import db_manager
+from dependencies.auth_deps import AuthDependencies
+from models.user import ApprovalStatus, User
+from schemas.admin import UserApproveResponse, UserRejectRequest, UserRejectResponse
+from schemas.user import UserAdminListItem, UserResponse
+from services.admin_service import AdminService
+from dependencies.auth_deps import auth_deps 
+
+class AdminRouter:
+    def __init__(self) -> None:
+        self.router = APIRouter(prefix="/admin", tags=["Admin"])
+        self._register_routes()
+
+    def _register_routes(self) -> None:
+        self.router.add_api_route(
+            "/users",
+            self.list_users,
+            methods=["GET"],
+            response_model=list[UserAdminListItem],
+        )
+        self.router.add_api_route(
+            "/users/{user_id}/approve",
+            self.approve_user,
+            methods=["PATCH"],
+            response_model=UserApproveResponse,
+        )
+        self.router.add_api_route(
+            "/users/{user_id}/reject",
+            self.reject_user,
+            methods=["PATCH"],
+            response_model=UserRejectResponse,
+        )
+
+    def list_users(
+        self,
+        status: ApprovalStatus | None = Query(
+            default=None,
+            description="Optional filter: PENDING, APPROVED, or REJECTED",
+        ),
+        _: User = Depends(auth_deps.require_admin),
+        db: Session = Depends(db_manager.get_session),
+    ) -> list[UserAdminListItem]:
+        admin_service = AdminService(db)
+        users = admin_service.get_users(status_filter=status)
+        return [UserAdminListItem.model_validate(u) for u in users]
+
+    async def approve_user(
+        self,
+        user_id: int,
+        admin_user: User = Depends(auth_deps.require_admin),
+        db: Session = Depends(db_manager.get_session),
+    ) -> UserApproveResponse:
+        admin_service = AdminService(db)
+        updated_user, email_sent = await admin_service.approve_user(
+            target_user_id=user_id,
+            admin_email=admin_user.email,
+        )
+        return UserApproveResponse(
+            message="User approved and notification email sent."
+            if email_sent
+            else "User approved, but confirmation email failed to send.",
+            email_sent=email_sent,
+            user=UserResponse.model_validate(updated_user),
+        )
+
+    async def reject_user(
+        self,
+        user_id: int,
+        payload: UserRejectRequest,
+        admin_user: User = Depends(auth_deps.require_admin),
+        db: Session = Depends(db_manager.get_session),
+    ) -> UserRejectResponse:
+        admin_service = AdminService(db)
+        updated_user, email_sent = await admin_service.reject_user(
+            target_user_id=user_id,
+            admin_email=admin_user.email,
+            reason=payload.reason,
+        )
+        return UserRejectResponse(
+            message="User rejected and notification email sent."
+            if email_sent
+            else "User rejected, but notification email failed to send.",
+            email_sent=email_sent,
+            user_id=updated_user.user_id,
+            approval_status=ApprovalStatus(updated_user.approval_status),
+            rejection_reason=payload.reason,
+        )

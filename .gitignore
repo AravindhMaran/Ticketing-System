@@ -1,0 +1,8 @@
+# Editor tool runtime files
+.github/modernize/
+
+# IDE / OS Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
