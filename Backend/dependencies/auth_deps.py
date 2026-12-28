@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from config.settings import settings
 from database.database import db_manager
-from models.user import ApprovalStatus, User
+from models.user import AccountStatus, User
 from repositories.user_repository import UserRepository
 from utils.exceptions import CustomAppException
 from utils.logger import app_logger
@@ -49,12 +49,9 @@ class AuthDependencies:
                 message="User account not found. Please sign in again.",
             )
 
-        if (
-            user.approval_status != ApprovalStatus.APPROVED.value
-            or not user.is_active
-        ):
+        if user.account_status != AccountStatus.APPROVED.value:
             app_logger.warning(
-                f"Blocked access for inactive/unapproved user '{user.email}' (status={user.approval_status}, is_active={user.is_active})."
+                f"Blocked access for unapproved user '{user.email}' (status={user.account_status})."
             )
             raise CustomAppException(
                 status_code=status.HTTP_403_FORBIDDEN,

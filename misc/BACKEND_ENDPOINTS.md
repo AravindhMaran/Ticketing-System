@@ -3,7 +3,19 @@
 **Base URL:** `/api/v1`  
 **Authentication:** HTTP-only signed session cookie (`session_id`) managed by FastAPI + `itsdangerous`.
 
-All endpoints return JSON responses. Errors follow the standard `CustomAppException` format.
+The two Google sign-in endpoints redirect the browser. All other endpoints return JSON. Errors follow the standard format in section 5.
+
+**Who can sign in:** only users with `account_status = 'APPROVED'`. `is_active` is the soft-delete flag and is `false` only for `DELETED` users.
+
+**Common errors on endpoints that need a session:**
+
+| HTTP Code | `error_code` | When |
+|---|---|---|
+| `401` | `NOT_AUTHENTICATED` | No session cookie |
+| `401` | `INVALID_SESSION` | Session cookie is expired or invalid |
+| `401` | `USER_NOT_FOUND` | The session's user no longer exists |
+| `403` | `ACCOUNT_INACTIVE` | User is pending, rejected, or deleted |
+| `403` | `ADMIN_REQUIRED` | Endpoint is for Admins only |
 
 ---
 
@@ -22,15 +34,17 @@ Handles the OAuth callback from Google, verifies the user's identity (`name` and
 
 - **Auth required:** No (Receives `code` and `state` query params from Google)
 - **Behavior & Redirects:**
-  - **Existing & Approved (`is_active = TRUE`):** Sets signed session cookie and redirects to `/dashboard` (frontend routes to `/admin`, `/support`, or `/employee`).
-  - **Existing & Pending (`approval_status = 'PENDING'`):** Redirects to `/pending-approval`.
-  - **Existing & Rejected/Inactive:** Redirects to `/access-denied`.
+  - **Existing & Approved (`account_status = 'APPROVED'`):** Sets signed session cookie and redirects to `/dashboard` (frontend routes to `/admin`, `/support`, or `/employee`).
+  - **Existing & Pending (`account_status = 'PENDING'`):** Redirects to `/pending-approval`.
+  - **Existing & Rejected (`account_status = 'REJECTED'`):** Sets a signed `access_denied_info` cookie (5 minutes) so the page can show the reason, and redirects to `/access-denied`.
+  - **Existing & Deleted (`account_status = 'DELETED'`):** Clears any `access_denied_info` cookie and redirects to `/access-denied`.
   - **New User (Email not in DB):** Sets a short-lived signed `pending_registration` cookie (holding verified Google `name` and `email`) and redirects to `/register` (triggers the registration popup).
+  - **Google sign-in failed:** Redirects to `/login?error=oauth_failed`, or `/login?error=missing_email` if Google returned no email.
 
 ---
 
 ### `POST /api/v1/auth/register`
-Completes registration for a first-time Google SSO user by saving their `employee_id` and selected `role_id` with `approval_status = 'PENDING'` and `is_active = FALSE`.
+Completes registration for a first-time Google SSO user by saving their `employee_id` and selected `role_id` with `account_status = 'PENDING'`. In the same save, every approved Admin gets a "New registration" notification.
 
 - **Auth required:** Temporary `pending_registration` cookie (from Google callback)
 - **Request Body:**
@@ -49,9 +63,10 @@ Completes registration for a first-time Google SSO user by saving their `employe
       "name": "Jane Doe",
       "email": "jane.doe@company.com",
       "employee_id": "EMP1042",
+      "role_id": 2,
       "role_name": "Employee",
-      "approval_status": "PENDING",
-      "is_active": false
+      "account_status": "PENDING",
+      "is_active": true
     }
   }
   ```
@@ -59,14 +74,15 @@ Completes registration for a first-time Google SSO user by saving their `employe
   - `401 Unauthorized` (`INVALID_REGISTRATION_SESSION`): Missing or expired Google SSO registration cookie.
   - `403 Forbidden` (`INVALID_ROLE_SELECTION`): User attempted to register with the `Admin` role or an inactive role.
   - `409 Conflict` (`DUPLICATE_EMPLOYEE_ID`): `employee_id` already exists in the database.
-  - `409 Conflict` (`DUPLICATE_EMAIL`): `email` already exists in the database.
+  - `409 Conflict` (`DUPLICATE_EMAIL`): `email` already exists in the database. This includes deleted users, who cannot register again.
+  - `422 Unprocessable Entity` (`VALIDATION_ERROR`): `employee_id` or `role_id` is missing or invalid.
 
 ---
 
 ### `GET /api/v1/auth/me`
 Returns the currently authenticated user's profile and role so the frontend can route them to the proper dashboard.
 
-- **Auth required:** Yes (Valid session cookie, `is_active = TRUE`)
+- **Auth required:** Yes (`account_status = 'APPROVED'`)
 - **Success Response (`200 OK`):**
   ```json
   {
@@ -76,13 +92,28 @@ Returns the currently authenticated user's profile and role so the frontend can 
     "employee_id": "EMP1042",
     "role_id": 2,
     "role_name": "Employee",
-    "approval_status": "APPROVED",
+    "account_status": "APPROVED",
     "is_active": true
   }
   ```
 - **Error Responses:**
-  - `401 Unauthorized` (`NOT_AUTHENTICATED`): No active session cookie.
-  - `403 Forbidden` (`ACCOUNT_INACTIVE`): User was deactivated after logging in.
+  - `401 Unauthorized` (`NOT_AUTHENTICATED` or `INVALID_SESSION`): Session cookie is missing, expired, or invalid.
+  - `403 Forbidden` (`ACCOUNT_INACTIVE`): User is not approved, for example deleted after logging in.
+
+---
+
+### `GET /api/v1/auth/access-denied-reason`
+Returns the rejection reason for the Access Denied page.
+
+- **Auth required:** No (Uses the `access_denied_info` cookie set by the Google callback)
+- **Success Response (`200 OK`):**
+  ```json
+  {
+    "status": "REJECTED",
+    "rejection_reason": "Employee ID does not match our records."
+  }
+  ```
+- If the cookie is missing, expired, or invalid, or the user is no longer `REJECTED`, it returns `"status": "OTHER"` with `"rejection_reason": null`.
 
 ---
 
@@ -104,7 +135,7 @@ Clears the session cookie and logs the user out.
 ### `GET /api/v1/roles/registrable`
 Fetches all active roles excluding `'Admin'` to populate the department/role dropdown in the registration popup.
 
-- **Auth required:** Temporary `pending_registration` cookie (or Public)
+- **Auth required:** Temporary `pending_registration` cookie
 - **Success Response (`200 OK`):**
   ```json
   [
@@ -118,19 +149,22 @@ Fetches all active roles excluding `'Admin'` to populate the department/role dro
     }
   ]
   ```
+- **Error Responses:**
+  - `401 Unauthorized` (`INVALID_REGISTRATION_SESSION`): Missing or expired Google SSO registration cookie.
 
 ---
 
 ## 3. Admin User Management (`/admin`)
 
-All `/admin/*` endpoints require an active session belonging to a user with `role_name == 'Admin'`.
+All `/admin/*` endpoints require a session belonging to an approved user with `role_name == 'Admin'`.
 
 ### `GET /api/v1/admin/users`
-Lists users in the system, optionally filtered by `approval_status` (`PENDING`, `APPROVED`, `REJECTED`).
+Lists non-Admin users, newest first, optionally filtered by `account_status` (`PENDING`, `APPROVED`, `REJECTED`).
 
 - **Auth required:** Yes (`Admin` only)
 - **Query Parameters:**
-  - `status` (optional): `PENDING` | `APPROVED` | `REJECTED` (defaults to returning all users or `PENDING` when specified)
+  - `status` (optional): `PENDING` | `APPROVED` | `REJECTED` (returns all of them when omitted)
+- Deleted users are never listed.
 - **Success Response (`200 OK`):**
   ```json
   [
@@ -141,8 +175,8 @@ Lists users in the system, optionally filtered by `approval_status` (`PENDING`, 
       "employee_id": "EMP1042",
       "role_id": 2,
       "role_name": "Employee",
-      "approval_status": "PENDING",
-      "is_active": false,
+      "account_status": "PENDING",
+      "is_active": true,
       "created_at": "2026-12-24T09:15:00Z",
       "modified_at": "2026-12-24T09:15:00Z",
       "modified_by": "jane.doe@company.com",
@@ -155,7 +189,7 @@ Lists users in the system, optionally filtered by `approval_status` (`PENDING`, 
 ---
 
 ### `PATCH /api/v1/admin/users/{user_id}/approve`
-Approves a pending user (`approval_status = 'APPROVED'`, `is_active = TRUE`), updates `modified_by` with the Admin's email, and sends an approval confirmation email via Google SMTP.
+Approves a pending or rejected user (`account_status = 'APPROVED'`), updates `modified_by` with the Admin's email, and sends an approval confirmation email via Google SMTP. The approval remains saved if the email fails (`email_sent: false`).
 
 - **Auth required:** Yes (`Admin` only)
 - **Path Parameters:** `user_id` (integer)
@@ -169,20 +203,21 @@ Approves a pending user (`approval_status = 'APPROVED'`, `is_active = TRUE`), up
       "name": "Jane Doe",
       "email": "jane.doe@company.com",
       "employee_id": "EMP1042",
+      "role_id": 2,
       "role_name": "Employee",
-      "approval_status": "APPROVED",
+      "account_status": "APPROVED",
       "is_active": true
     }
   }
   ```
 - **Error Responses:**
-  - `404 Not Found` (`USER_NOT_FOUND`): No user exists with the given `user_id`.
-  - `400 Bad Request` (`USER_ALREADY_APPROVED`): User is already approved and active.
+  - `404 Not Found` (`USER_NOT_FOUND`): User does not exist, is deleted, or is an Admin.
+  - `400 Bad Request` (`USER_ALREADY_APPROVED`): User is already approved.
 
 ---
 
 ### `PATCH /api/v1/admin/users/{user_id}/reject`
-Rejects a registration (`approval_status = 'REJECTED'`, `is_active = FALSE`), updates `modified_by`, saves the reason in `feedbacks`, and emails it to the user via Google SMTP. The rejection remains saved if the email fails (`email_sent: false`).
+Rejects a pending registration (`account_status = 'REJECTED'`), updates `modified_by`, saves the reason in `feedbacks`, and emails it to the user via Google SMTP. The rejection remains saved if the email fails (`email_sent: false`).
 
 - **Auth required:** Yes (`Admin` only)
 - **Path Parameters:** `user_id` (integer)
@@ -198,18 +233,87 @@ Rejects a registration (`approval_status = 'REJECTED'`, `is_active = FALSE`), up
     "message": "User rejected and notification email sent.",
     "email_sent": true,
     "user_id": 5,
-    "approval_status": "REJECTED",
+    "account_status": "REJECTED",
     "rejection_reason": "Employee ID does not match our records."
   }
   ```
 - **Error Responses:**
-  - `404 Not Found` (`USER_NOT_FOUND`): No user exists with the given `user_id`.
+  - `404 Not Found` (`USER_NOT_FOUND`): User does not exist, is deleted, or is an Admin.
+  - `400 Bad Request` (`USER_ALREADY_APPROVED`): Approved users cannot be rejected. Delete them instead.
   - `400 Bad Request` (`USER_ALREADY_REJECTED`): User is already rejected.
   - `422 Unprocessable Entity` (`VALIDATION_ERROR`): `reason` is missing, blank, or longer than 1000 characters.
 
 ---
 
-## 4. Standard Error Format
+### `DELETE /api/v1/admin/users/{user_id}`
+Soft-deletes a user (`account_status = 'DELETED'`, `is_active = FALSE`) and updates `modified_by`. The record stays in the database, but the user loses access immediately, disappears from the user list, and cannot register again.
+
+- **Auth required:** Yes (`Admin` only)
+- **Path Parameters:** `user_id` (integer)
+- **Success Response (`200 OK`):**
+  ```json
+  {
+    "message": "User deleted successfully",
+    "user_id": 5
+  }
+  ```
+- **Error Responses:**
+  - `404 Not Found` (`USER_NOT_FOUND`): User does not exist, is already deleted, or is an Admin.
+
+---
+
+## 4. Notifications (`/notifications`)
+
+All `/notifications` endpoints are for Admins only. Each Admin sees and updates only their own notifications.
+
+### `GET /api/v1/notifications`
+Returns the Admin's latest 50 notifications, newest first, and their total unread count. The frontend calls this every 30 seconds.
+
+- **Auth required:** Yes (`Admin` only)
+- **Success Response (`200 OK`):**
+  ```json
+  {
+    "unread_count": 1,
+    "notifications": [
+      {
+        "notification_id": 12,
+        "title": "New registration",
+        "message": "Jane Doe (jane.doe@company.com) is waiting for approval as Employee.",
+        "is_read": false,
+        "created_at": "2026-12-28T09:15:00Z"
+      }
+    ]
+  }
+  ```
+
+---
+
+### `PATCH /api/v1/notifications/{notification_id}/read`
+Marks one notification as read and returns it. Calling it again has no further effect.
+
+- **Auth required:** Yes (`Admin` only)
+- **Path Parameters:** `notification_id` (integer)
+- **Success Response (`200 OK`):** The updated notification, in the same shape as above.
+- **Error Responses:**
+  - `404 Not Found` (`NOTIFICATION_NOT_FOUND`): Notification does not exist or belongs to another Admin.
+
+---
+
+### `PATCH /api/v1/notifications/read-all`
+Marks all of the Admin's unread notifications as read.
+
+- **Auth required:** Yes (`Admin` only)
+- **Success Response (`200 OK`):**
+  ```json
+  {
+    "message": "All notifications marked as read.",
+    "updated_count": 3
+  }
+  ```
+
+---
+
+## 5. Standard Error Format
 
 Every error response across all endpoints follows this structure:
 

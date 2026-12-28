@@ -1,4 +1,4 @@
-export type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type AccountStatus = "PENDING" | "APPROVED" | "REJECTED" | "DELETED";
 
 export interface Role {
   role_id: number;
@@ -12,7 +12,7 @@ export interface User {
   employee_id: string;
   role_id: number;
   role_name: string;
-  approval_status: ApprovalStatus;
+  account_status: AccountStatus;
   is_active: boolean;
 }
 
@@ -47,7 +47,7 @@ export interface UserRejectResponse {
   message: string;
   email_sent: boolean;
   user_id: number;
-  approval_status: ApprovalStatus;
+  account_status: AccountStatus;
   rejection_reason: string;
 }
 
@@ -58,4 +58,14 @@ export interface ApiErrorResponse {
   error_code: string;
   message: string;
   data: unknown;
+}
+
+export interface UserDeleteResponse{
+  message: string;
+  user_id: number
+}
+
+export interface AccessDeniedReasonResponse {
+  status: "REJECTED" | "OTHER";
+  rejection_reason: string | null;
 }

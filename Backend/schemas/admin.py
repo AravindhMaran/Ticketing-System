@@ -1,7 +1,7 @@
 from typing import Annotated
 from pydantic import BaseModel, Field, StringConstraints
 
-from models.user import ApprovalStatus
+from models.user import AccountStatus
 from schemas.user import UserResponse
 
 
@@ -25,5 +25,11 @@ class UserRejectResponse(BaseModel):
     message: str
     email_sent: bool
     user_id: int
-    approval_status: ApprovalStatus
+    account_status: AccountStatus
     rejection_reason: str
+
+
+class UserDeleteResponse(BaseModel):
+    message: str
+    user_id: int
+    

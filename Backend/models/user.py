@@ -1,6 +1,6 @@
 from enum import StrEnum
 from typing import TYPE_CHECKING
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, String
+from sqlalchemy import CheckConstraint, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from models.base import Base
@@ -11,18 +11,19 @@ if TYPE_CHECKING:
     from models.role import Role
 
 
-class ApprovalStatus(StrEnum):
+class AccountStatus(StrEnum):
     PENDING = "PENDING"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
+    DELETED = "DELETED"
 
 
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint(
-            "approval_status IN ('PENDING', 'APPROVED', 'REJECTED')",
-            name="ck_users_approval_status",
+            "account_status IN ('PENDING', 'APPROVED', 'REJECTED', 'DELETED')",
+            name="ck_users_account_status",
         ),
     )
 
@@ -50,15 +51,11 @@ class User(Base):
         ForeignKey("roles.role_id", ondelete="RESTRICT"),
         nullable=False,
     )
-    approval_status: Mapped[str] = mapped_column(
+    # Sole authority for sign-in: only APPROVED users have access.
+    # is_active (from Base) is the soft-delete flag, False only when DELETED.
+    account_status: Mapped[str] = mapped_column(
         String(20),
-        default=ApprovalStatus.PENDING.value,
-        nullable=False,
-    )
-    # Override Base default: new users remain inactive until Admin approves
-    is_active: Mapped[bool] = mapped_column(
-        Boolean,
-        default=False,
+        default=AccountStatus.PENDING.value,
         nullable=False,
     )
 
@@ -82,7 +79,7 @@ class User(Base):
     @property
     def rejection_reason(self) -> str | None:
         """Latest rejection feedback, exposed only while the user is REJECTED."""
-        if self.approval_status != ApprovalStatus.REJECTED.value:
+        if self.account_status != AccountStatus.REJECTED.value:
             return None
         return next(
             (

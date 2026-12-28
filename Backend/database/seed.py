@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from config.settings import Settings, settings
 from database.database import DatabaseManager, db_manager
-from models import ApprovalStatus, Base, Role, User
+from models import AccountStatus, Base, Role, User
 from utils.logger import app_logger
 
 
@@ -47,7 +47,7 @@ class DatabaseSeeder:
                 email=self.settings.INITIAL_ADMIN_EMAIL,
                 employee_id=self.settings.INITIAL_ADMIN_EMP_ID,
                 role_id=admin_role.role_id,
-                approval_status=ApprovalStatus.APPROVED.value,
+                account_status=AccountStatus.APPROVED.value,
                 is_active=True,
                 created_by="SYSTEM",
                 modified_by="SYSTEM",

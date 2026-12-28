@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
+import { NotificationBell } from "../features/notifications/NotificationBell";
 import { apiClient } from "../lib/apiClient";
 import type { User } from "../types/auth.types";
 
@@ -28,6 +29,7 @@ export function Navbar({ user }: { user: User }) {
         </div>
 
         <div className="flex items-center gap-4">
+          {user.role_name === "Admin" && <NotificationBell />}
           <div className="text-right text-sm">
             <p className="font-medium text-gray-900">{user.name}</p>
             <p className="text-xs text-gray-500">

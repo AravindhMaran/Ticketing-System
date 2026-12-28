@@ -11,7 +11,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from config.settings import Settings, settings
 from database.database import db_manager
 from database.seed import DatabaseSeeder
-from routers import AdminRouter, AuthRouter, RoleRouter
+from routers import AdminRouter, AuthRouter, NotificationRouter, RoleRouter
 from utils.exceptions import GlobalExceptionHandler
 from utils.logger import app_logger
 
@@ -63,10 +63,12 @@ class ApplicationFactory:
         auth_router = AuthRouter(self.settings)
         role_router = RoleRouter()
         admin_router = AdminRouter()
+        notification_router = NotificationRouter()
 
         app.include_router(auth_router.router, prefix=self.settings.API_V1_PREFIX)
         app.include_router(role_router.router, prefix=self.settings.API_V1_PREFIX)
         app.include_router(admin_router.router, prefix=self.settings.API_V1_PREFIX)
+        app.include_router(notification_router.router, prefix=self.settings.API_V1_PREFIX)
 
         @app.get("/health", tags=["Health"])
         def health_check() -> dict[str, str]:

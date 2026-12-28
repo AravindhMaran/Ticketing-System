@@ -3,10 +3,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from models.role import Role
-from models.user import ApprovalStatus, User
+from models.user import AccountStatus, User
 from repositories.role_repository import RoleRepository
 from repositories.user_repository import UserRepository
 from schemas.auth import UserRegisterRequest
+from services.notification_service import NotificationService
 from utils.exceptions import CustomAppException
 from utils.logger import app_logger
 
@@ -16,6 +17,7 @@ class AuthService:
         self.db = db
         self.user_repo = UserRepository(db)
         self.role_repo = RoleRepository(db)
+        self.notification_service = NotificationService(db)
 
     def get_registrable_roles(self) -> list[Role]:
         roles = self.role_repo.get_registrable_roles()
@@ -26,9 +28,9 @@ class AuthService:
         """
         Determines next step after Google SSO verification.
         Returns tuple of (outcome, user):
-          - ("APPROVED", user) -> Active user, issue session cookie & redirect to dashboard
+          - ("APPROVED", user) -> Approved user, issue session cookie & redirect to dashboard
           - ("PENDING", user)  -> Awaiting admin approval
-          - ("DENIED", user)   -> Rejected or deactivated user
+          - ("DENIED", user)   -> Rejected or deleted user
           - ("NEW", None)      -> Not in DB, open registration popup
         """
         user = self.user_repo.get_by_email(email)
@@ -37,24 +39,18 @@ class AuthService:
             app_logger.info(f"New Google SSO user detected: '{email}'.")
             return ("NEW", None)
 
-        if (
-            user.approval_status == ApprovalStatus.APPROVED.value
-            and user.is_active
-        ):
+        if user.account_status == AccountStatus.APPROVED.value:
             app_logger.info(
                 f"Approved user '{email}' (role='{user.role_name}') authenticated via SSO."
             )
             return ("APPROVED", user)
 
-        if (
-            user.approval_status == ApprovalStatus.PENDING.value
-            and not user.is_active
-        ):
+        if user.account_status == AccountStatus.PENDING.value:
             app_logger.info(f"Pending user '{email}' attempted SSO login.")
             return ("PENDING", user)
 
         app_logger.warning(
-            f"Blocked login for '{email}' (status={user.approval_status}, is_active={user.is_active})."
+            f"Blocked login for '{email}' (status={user.account_status})."
         )
         return ("DENIED", user)
 
@@ -106,8 +102,16 @@ class AuthService:
                 message="Selected department/role is invalid or restricted.",
             )
 
-        # 4. Save user with PENDING status and is_active=False
+        # 4. Save user with PENDING status and notify Admins in the same commit
         try:
+            self.notification_service.notify_admins(
+                title="New registration",
+                message=(
+                    f"{google_name} ({google_email}) is waiting for approval "
+                    f"as {selected_role.role_name}."
+                ),
+                created_by=google_email,
+            )
             created_user = self.user_repo.create_user(
                 name=google_name,
                 email=google_email,
@@ -123,3 +127,10 @@ class AuthService:
             f"User '{google_email}' registered with role='{selected_role.role_name}' (PENDING approval)."
         )
         return created_user
+
+    # Retrieves the rejection reason only if the user exists and is currently REJECTED
+    def get_rejection_reason_for_user(self, user_id: int) -> str | None:
+        user = self.user_repo.get_by_id(user_id)
+        if user is None or user.account_status != AccountStatus.REJECTED.value:
+            return None
+        return user.rejection_reason

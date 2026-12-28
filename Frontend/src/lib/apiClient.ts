@@ -55,4 +55,6 @@ export const apiClient = {
       method: "PATCH",
       body: body ? JSON.stringify(body) : undefined,
     }),
+  // Helper for HTTP DELETE requests
+  delete: <T>(endpoint: string) => request<T>(endpoint, { method: "DELETE" }),
 };

@@ -5,17 +5,23 @@ from sqlalchemy.orm import Session
 
 from config.settings import Settings, settings
 from database.database import db_manager
-from dependencies.auth_deps import AuthDependencies
-from models.user import User
-from schemas.auth import LogoutResponse, UserRegisterRequest, UserRegisterResponse
+from dependencies.auth_deps import AuthDependencies, auth_deps
+from models.user import AccountStatus, User
+from schemas.auth import (
+    AccessDeniedReasonResponse,
+    LogoutResponse,
+    UserRegisterRequest,
+    UserRegisterResponse,
+)
 from schemas.user import UserResponse
 from services.auth_service import AuthService
 from utils.exceptions import CustomAppException
 from utils.logger import app_logger
 from utils.security import CookieSigner
-from dependencies.auth_deps import auth_deps 
 
 cookie_signer = CookieSigner(settings.SECRET_KEY)
+# Short-lived cookie name holding the denied user's ID
+ACCESS_DENIED_COOKIE_NAME = "access_denied_info"
 
 
 class AuthRouter:
@@ -61,6 +67,13 @@ class AuthRouter:
             self.get_me,
             methods=["GET"],
             response_model=UserResponse,
+        )
+        # Endpoint used by /access-denied to display the rejection reason from the signed cookie
+        self.router.add_api_route(
+            "/access-denied-reason",
+            self.get_access_denied_reason,
+            methods=["GET"],
+            response_model=AccessDeniedReasonResponse,
         )
         self.router.add_api_route(
             "/logout",
@@ -144,10 +157,31 @@ class AuthRouter:
                 status_code=status.HTTP_302_FOUND,
             )
 
-        return RedirectResponse(
+        response = RedirectResponse(
             url=f"{self.settings.FRONTEND_URL}/access-denied",
             status_code=status.HTTP_302_FOUND,
         )
+        # If the user was rejected, store their user_id in a short-lived cookie
+        if (
+            user is not None
+            and user.account_status == AccountStatus.REJECTED.value
+        ):
+            denied_token = cookie_signer.sign_access_denied(
+                {"user_id": user.user_id}
+            )
+            response.set_cookie(
+                key=ACCESS_DENIED_COOKIE_NAME,
+                value=denied_token,
+                httponly=True,
+                secure=self.settings.COOKIE_SECURE,
+                samesite="lax",
+                max_age=CookieSigner.ACCESS_DENIED_MAX_AGE,
+            )
+        else:
+            # Clear any stale rejection cookie if the user was deleted
+            response.delete_cookie(key=ACCESS_DENIED_COOKIE_NAME)
+
+        return response
 
     def register(
         self,
@@ -178,6 +212,30 @@ class AuthRouter:
         current_user: User = Depends(auth_deps.get_current_active_user),
     ) -> UserResponse:
         return UserResponse.model_validate(current_user)
+
+    # Returns the rejection reason if a valid short-lived access_denied_info cookie is present
+    def get_access_denied_reason(
+        self,
+        request: Request,
+        db: Session = Depends(db_manager.get_session),
+    ) -> AccessDeniedReasonResponse:
+        token = request.cookies.get(ACCESS_DENIED_COOKIE_NAME)
+        if not token:
+            return AccessDeniedReasonResponse(status="OTHER", rejection_reason=None)
+
+        payload = cookie_signer.verify_access_denied(token)
+        if not payload or "user_id" not in payload:
+            return AccessDeniedReasonResponse(status="OTHER", rejection_reason=None)
+
+        auth_service = AuthService(db)
+        reason = auth_service.get_rejection_reason_for_user(int(payload["user_id"]))
+        if reason:
+            return AccessDeniedReasonResponse(
+                status="REJECTED",
+                rejection_reason=reason,
+            )
+
+        return AccessDeniedReasonResponse(status="OTHER", rejection_reason=None)
 
     def logout(
         self,

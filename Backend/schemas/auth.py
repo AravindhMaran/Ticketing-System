@@ -32,3 +32,7 @@ class UserRegisterResponse(BaseModel):
 
 class LogoutResponse(BaseModel):
     message: str
+
+class AccessDeniedReasonResponse(BaseModel):
+    status: str  # "REJECTED" or "OTHER"
+    rejection_reason: str | None = None

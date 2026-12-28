@@ -1,7 +1,7 @@
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, EmailStr
 
-from models.user import ApprovalStatus
+from models.user import AccountStatus
 
 
 class UserResponse(BaseModel):
@@ -11,7 +11,7 @@ class UserResponse(BaseModel):
     employee_id: str
     role_id: int
     role_name: str
-    approval_status: ApprovalStatus
+    account_status: AccountStatus
     is_active: bool
 
     model_config = ConfigDict(from_attributes=True)

@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from models.role import Role
-from models.user import ApprovalStatus, User
+from models.user import AccountStatus, User
 from repositories.base_repository import BaseRepository
 from utils.logger import app_logger
 
@@ -46,8 +46,7 @@ class UserRepository(BaseRepository[User]):
             email=email.lower().strip(),
             employee_id=employee_id.strip(),
             role_id=role_id,
-            approval_status=ApprovalStatus.PENDING.value,
-            is_active=False,
+            account_status=AccountStatus.PENDING.value,
             created_by=email.lower().strip(),
             modified_by=email.lower().strip(),
         )
@@ -58,16 +57,19 @@ class UserRepository(BaseRepository[User]):
         )
         return loaded_user or saved_user
 
-    def list_users(self, status_filter: ApprovalStatus | None = None) -> list[User]:
+    def list_users(self, status_filter: AccountStatus | None = None) -> list[User]:
         stmt = (
             select(User)
             .join(User.role)
             .options(joinedload(User.role), selectinload(User.feedbacks))
-            .where(Role.role_name != "Admin")
+            .where(
+                Role.role_name != "Admin",
+                User.account_status != AccountStatus.DELETED.value,
+            )
             .order_by(User.created_at.desc())
         )
         if status_filter is not None:
-            stmt = stmt.where(User.approval_status == status_filter.value)
+            stmt = stmt.where(User.account_status == status_filter.value)
 
         users = list(self.db.scalars(stmt).all())
         app_logger.debug(
@@ -75,18 +77,42 @@ class UserRepository(BaseRepository[User]):
         )
         return users
 
-    def update_approval_status(
+    def list_approved_admins(self) -> list[User]:
+        stmt = (
+            select(User)
+            .join(User.role)
+            .where(
+                Role.role_name == "Admin",
+                User.account_status == AccountStatus.APPROVED.value,
+            )
+            .order_by(User.user_id.asc())
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def update_account_status(
         self,
         user: User,
-        approval_status: ApprovalStatus,
-        is_active: bool,
+        account_status: AccountStatus,
         modified_by: str,
     ) -> User:
-        user.approval_status = approval_status.value
-        user.is_active = is_active
+        user.account_status = account_status.value
         user.modified_by = modified_by
         updated_user = self.save(user)
         app_logger.info(
-            f"Updated user_id={user.user_id} ({user.email}) -> status={approval_status.value}, is_active={is_active} by '{modified_by}'."
+            f"Updated user_id={user.user_id} ({user.email}) -> status={account_status.value} by '{modified_by}'."
         )
         return updated_user
+
+    def soft_delete_user(
+        self,
+        user: User,
+        modified_by: str,
+    ) -> User:
+        user.account_status = AccountStatus.DELETED.value
+        user.is_active = False
+        user.modified_by = modified_by
+        deleted_user = self.save(user)
+        app_logger.info(
+            f"Soft-deleted user_id={user.user_id} ({user.email}) by '{modified_by}'."
+        )
+        return deleted_user

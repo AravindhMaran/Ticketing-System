@@ -3,8 +3,8 @@ from sqlalchemy.orm import Session
 
 from database.database import db_manager
 from dependencies.auth_deps import AuthDependencies
-from models.user import ApprovalStatus, User
-from schemas.admin import UserApproveResponse, UserRejectRequest, UserRejectResponse
+from models.user import AccountStatus, User
+from schemas.admin import UserApproveResponse, UserRejectRequest, UserRejectResponse, UserDeleteResponse
 from schemas.user import UserAdminListItem, UserResponse
 from services.admin_service import AdminService
 from dependencies.auth_deps import auth_deps 
@@ -33,10 +33,16 @@ class AdminRouter:
             methods=["PATCH"],
             response_model=UserRejectResponse,
         )
+        self.router.add_api_route(
+            "/users/{user_id}",
+            self.delete_user,
+            methods=["DELETE"],
+            response_model=UserDeleteResponse,
+        )
 
     def list_users(
         self,
-        status: ApprovalStatus | None = Query(
+        status: AccountStatus | None = Query(
             default=None,
             description="Optional filter: PENDING, APPROVED, or REJECTED",
         ),
@@ -85,6 +91,22 @@ class AdminRouter:
             else "User rejected, but notification email failed to send.",
             email_sent=email_sent,
             user_id=updated_user.user_id,
-            approval_status=ApprovalStatus(updated_user.approval_status),
+            account_status=AccountStatus(updated_user.account_status),
             rejection_reason=payload.reason,
+        )
+
+    def delete_user(
+            self,
+            user_id: int,
+            admin_user: User = Depends(auth_deps.require_admin),
+            db: Session = Depends(db_manager.get_session),
+    ) -> UserDeleteResponse:
+        admin_service = AdminService(db)
+        deleted_user = admin_service.delete_user(
+            target_user_id=user_id,
+            admin_email=admin_user.email,
+        )
+        return UserDeleteResponse(
+            message="User deleted successfully",
+            user_id=deleted_user.user_id,
         )
