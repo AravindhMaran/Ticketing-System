@@ -1,4 +1,7 @@
 import { useSearchParams } from "react-router";
+import { AuthLayout } from "../../components/AuthLayout";
+import { Button } from "../../components/ui/Button";
+import { Notice } from "../../components/ui/Notice";
 
 export function LoginPage() {
   const [searchParams] = useSearchParams();
@@ -9,26 +12,24 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
-        <h1 className="text-2xl font-bold text-gray-900">Ticketing System</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Sign in with your Google Workspace account to access your dashboard.
-        </p>
+    <AuthLayout>
+      <h1 className="text-3xl font-bold">Sign in</h1>
+      <p className="mt-2 text-muted">
+        Use your company Google account. If you're new, you'll be asked for your
+        employee ID next.
+      </p>
 
-        {oauthError && (
-          <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+      {oauthError && (
+        <div className="mt-6">
+          <Notice tone="error">
             Google sign-in failed ({oauthError}). Please try again.
-          </div>
-        )}
+          </Notice>
+        </div>
+      )}
 
-        <button
-          onClick={handleGoogleLogin}
-          className="mt-6 flex w-full items-center justify-center gap-3 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 focus:outline-none"
-        >
-          Sign in with Google
-        </button>
-      </div>
-    </div>
+      <Button onClick={handleGoogleLogin} className="mt-8 w-full">
+        Sign in with Google
+      </Button>
+    </AuthLayout>
   );
 }

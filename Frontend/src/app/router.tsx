@@ -1,30 +1,23 @@
 import { createBrowserRouter, Navigate } from "react-router";
-import { useQuery } from "@tanstack/react-query";
-import { apiClient } from "../lib/apiClient";
-import type { User } from "../types/auth.types";
-
 import { LoginPage } from "../features/auth/LoginPage";
 import { RegisterModalPage } from "../features/auth/RegisterModalPage";
 import { PendingApprovalPage } from "../features/auth/PendingApprovalPage";
 import { AccessDeniedPage } from "../features/auth/AccessDeniedPage";
-import { AdminDashboard } from "../features/dashboards/AdminDashboard";
-import { SupportDashboard } from "../features/dashboards/SupportDashboard";
-import { EmployeeDashboard } from "../features/dashboards/EmployeeDashboard";
-
-function useCurrentUser() {
-  return useQuery<User>({
-    queryKey: ["currentUser"],
-    queryFn: () => apiClient.get<User>("/auth/me"),
-    retry: false,
-  });
-}
+import { useCurrentUser } from "../features/auth/useCurrentUser";
+import { AdminLayout } from "../features/admin/AdminLayout";
+import { OverdueTicketsPage } from "../features/admin/OverdueTicketsPage";
+import { UsersPage } from "../features/admin/UsersPage";
+import { EmployeePage } from "../features/employee/EmployeePage";
+import { ActiveTicketPage } from "../features/support/ActiveTicketPage";
+import { HistoryPage } from "../features/support/HistoryPage";
+import { SupportLayout } from "../features/support/SupportLayout";
 
 function DashboardRedirect() {
   const { data: user, isLoading, isError } = useCurrentUser();
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center text-gray-600">
+      <div className="flex h-screen items-center justify-center text-muted">
         Loading your workspace...
       </div>
     );
@@ -50,7 +43,7 @@ function RoleGuard({
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center text-gray-600">
+      <div className="flex h-screen items-center justify-center text-muted">
         Verifying access...
       </div>
     );
@@ -78,23 +71,31 @@ export const router = createBrowserRouter([
     path: "/admin",
     element: (
       <RoleGuard allowedRole="Admin">
-        <AdminDashboard />
+        <AdminLayout />
       </RoleGuard>
     ),
+    children: [
+      { index: true, element: <UsersPage /> },
+      { path: "overdue", element: <OverdueTicketsPage /> },
+    ],
   },
   {
     path: "/support",
     element: (
       <RoleGuard allowedRole="Support">
-        <SupportDashboard />
+        <SupportLayout />
       </RoleGuard>
     ),
+    children: [
+      { index: true, element: <ActiveTicketPage /> },
+      { path: "history", element: <HistoryPage /> },
+    ],
   },
   {
     path: "/employee",
     element: (
       <RoleGuard allowedRole="Employee">
-        <EmployeeDashboard />
+        <EmployeePage />
       </RoleGuard>
     ),
   },

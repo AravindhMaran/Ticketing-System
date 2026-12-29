@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
+import { AuthLayout } from "../../components/AuthLayout";
+import { Button, buttonClass } from "../../components/ui/Button";
+import { Dialog } from "../../components/ui/Dialog";
+import { Field, inputClass } from "../../components/ui/Field";
+import { Notice } from "../../components/ui/Notice";
 import { ApiError, apiClient } from "../../lib/apiClient";
 import type {
   Role,
@@ -46,61 +51,53 @@ export function RegisterModalPage() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-        <h2 className="text-xl font-bold text-gray-900">
-          Complete Your Registration
-        </h2>
-        <p className="mt-1 text-sm text-gray-600">
-          Enter your Employee ID and select your department to request access.
+    <AuthLayout>
+      <Dialog title="Complete your registration">
+        <p className="mt-1 text-sm text-muted">
+          An administrator will review your request.
         </p>
 
-        {rolesError && (
-          <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-            Your Google sign-in session expired. Please{" "}
-            <a href="/login" className="font-semibold underline">
-              sign in again
-            </a>
-            .
-          </div>
-        )}
+        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          {rolesError && (
+            <Notice tone="error">
+              Your Google sign-in session expired. Please{" "}
+              <a href="/login" className="underline">
+                sign in again
+              </a>
+              .
+            </Notice>
+          )}
 
-        {registerMutation.isError && (
-          <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-            {registerMutation.error.message}
-          </div>
-        )}
+          {registerMutation.isError && (
+            <Notice tone="error">{registerMutation.error.message}</Notice>
+          )}
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700">
-              Employee ID
-            </label>
+          <Field id="employee-id" label="Employee ID">
             <input
+              id="employee-id"
               type="text"
               required
+              data-autofocus
               placeholder="e.g. EMP1042"
               value={employeeId}
               onChange={(e) => setEmployeeId(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              className={`${inputClass} h-10`}
             />
-          </div>
+          </Field>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700">
-              Department
-            </label>
+          <Field id="department" label="Department">
             <select
+              id="department"
               required
               disabled={rolesLoading || rolesError}
               value={roleId}
               onChange={(e) =>
                 setRoleId(e.target.value ? Number(e.target.value) : "")
               }
-              className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              className={`${inputClass} h-10`}
             >
               <option value="">
-                {rolesLoading ? "Loading departments..." : "Select Department"}
+                {rolesLoading ? "Loading departments..." : "Select a department"}
               </option>
               {roles?.map((role) => (
                 <option key={role.role_id} value={role.role_id}>
@@ -108,25 +105,21 @@ export function RegisterModalPage() {
                 </option>
               ))}
             </select>
-          </div>
+          </Field>
 
           <div className="flex justify-end gap-3 pt-2">
-            <a
-              href="/login"
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
+            <a href="/login" className={buttonClass({ variant: "secondary" })}>
               Cancel
             </a>
-            <button
+            <Button
               type="submit"
               disabled={registerMutation.isPending || rolesLoading || rolesError}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              {registerMutation.isPending ? "Submitting..." : "Submit Request"}
-            </button>
+              {registerMutation.isPending ? "Submitting..." : "Submit request"}
+            </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </Dialog>
+    </AuthLayout>
   );
 }

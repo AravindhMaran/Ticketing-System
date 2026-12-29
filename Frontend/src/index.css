@@ -1,1 +1,45 @@
 @import "tailwindcss";
+@import "@fontsource-variable/public-sans/wght.css";
+
+/* The whole app's colours and font. Change them here, not in the screens. */
+@theme {
+  --font-sans: "Public Sans Variable", system-ui, sans-serif;
+
+  --color-ink: #14262b;
+  --color-muted: #52666b;
+  --color-line: #d5dfe0;
+  --color-mist: #eff4f4;
+
+  /* Main colour: top bar, main buttons, links */
+  --color-petrol-50: #e2eff0;
+  --color-petrol-200: #a9ccd0;
+  --color-petrol-600: #0e6470;
+  --color-petrol-700: #0b515b;
+  --color-petrol-900: #0a3a42;
+
+  /* Needs attention or waiting */
+  --color-marigold-50: #fdf1d6;
+  --color-marigold-400: #f4b740;
+  --color-marigold-800: #774b00;
+
+  /* Done or on time */
+  --color-leaf-50: #e1f2e7;
+  --color-leaf-800: #1a5f34;
+
+  /* Overdue, rejected, errors, deleting */
+  --color-brick-50: #fce9e6;
+  --color-brick-600: #b5372a;
+  --color-brick-700: #93281d;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-petrol-600);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+}

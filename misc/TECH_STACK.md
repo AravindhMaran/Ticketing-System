@@ -57,6 +57,7 @@ Ticketing System: users sign in via Google SSO, complete a one-time registration
 | React Router | 8.5.5 | MIT | Role-based page navigation (`/admin`, `/support`, `/employee`) |
 | TanStack Query | 5.108.9 | MIT | Fetching data from the backend, caching the signed-in user, and checking for new notifications and ticket updates every 30 seconds |
 | Tailwind CSS | 4.3.5 | MIT | Styling |
+| Public Sans (`@fontsource-variable/public-sans`) | 6.0.1 | OFL-1.1 | The app's font, bundled so it looks the same on every computer |
 
 Supporting packages: `@vitejs/plugin-react`, `@tailwindcss/vite`, `@types/react`, and `@types/react-dom`.
 

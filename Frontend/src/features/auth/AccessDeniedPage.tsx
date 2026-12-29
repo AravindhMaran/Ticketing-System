@@ -1,5 +1,8 @@
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
+import { AuthLayout } from "../../components/AuthLayout";
+import { buttonClass } from "../../components/ui/Button";
+import { StatusBadge } from "../../components/ui/StatusBadge";
 import { apiClient } from "../../lib/apiClient";
 import type { AccessDeniedReasonResponse } from "../../types/auth.types";
 
@@ -17,72 +20,46 @@ export function AccessDeniedPage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-gray-600">
-        Checking account status...
-      </div>
+      <AuthLayout>
+        <p className="text-muted">Checking account status...</p>
+      </AuthLayout>
     );
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-10">
-      {/* Ticket-style card: the decision on top, the next step on the stub below */}
-      <div className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white shadow-sm">
-        <div className="px-9 pb-7 pt-8">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            aria-hidden="true"
-            className="h-9 w-9 text-red-600"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <path d="m15 9-6 6M9 9l6 6" />
-          </svg>
+    <AuthLayout>
+      {isRejected && <StatusBadge status="REJECTED" />}
+      <h1 className="mt-4 text-3xl font-bold">
+        {isRejected
+          ? "Your access request was not approved"
+          : "You don't have access"}
+      </h1>
 
-          <h1 className="mt-4 text-2xl font-bold text-gray-900">
-            {isRejected
-              ? "Your access request was not approved"
-              : "You don't have access"}
-          </h1>
-
-          {isRejected ? (
-            <>
-              <p className="mt-2 text-sm text-gray-600">
-                An administrator reviewed your request and gave this reason:
-              </p>
-              <p className="mt-4 whitespace-pre-line rounded-lg bg-red-50 px-5 py-4 text-base leading-relaxed text-gray-900 wrap-anywhere">
-                {data?.rejection_reason}
-              </p>
-            </>
-          ) : (
-            <p className="mt-2 text-sm leading-relaxed text-gray-600">
-              This account can't be used to sign in. If your request was
-              rejected, sign in again to see the reason.
-            </p>
-          )}
-        </div>
-
-        {/* Perforated line with a notch cut into each side of the card */}
-        <div aria-hidden="true" className="relative h-6">
-          <div className="absolute inset-x-6 top-1/2 border-t-2 border-dashed border-gray-200" />
-          <div className="absolute -left-3 h-6 w-6 rounded-full border border-gray-200 bg-gray-50 [clip-path:inset(0_0_0_calc(50%-1px))]" />
-          <div className="absolute -right-3 h-6 w-6 rounded-full border border-gray-200 bg-gray-50 [clip-path:inset(0_calc(50%-1px)_0_0)]" />
-        </div>
-
-        <div className="flex items-center justify-between gap-5 px-9 pb-8 pt-5">
-          <p className="text-sm leading-relaxed text-gray-600">
-            Think this is a mistake? Contact your administrator.
+      {isRejected ? (
+        <>
+          <p className="mt-2 text-muted">
+            An administrator reviewed your request and gave this reason:
           </p>
-          <Link
-            to="/login"
-            className="shrink-0 rounded-lg bg-gray-900 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
-          >
-            Back to Sign In
-          </Link>
-        </div>
-      </div>
-    </main>
+          <p className="mt-5 max-h-72 overflow-y-auto rounded-md bg-brick-50 px-5 py-4 leading-relaxed whitespace-pre-line wrap-anywhere">
+            {data?.rejection_reason}
+          </p>
+        </>
+      ) : (
+        <p className="mt-2 text-muted">
+          This account can't be used to sign in. If your request was rejected,
+          sign in again to see the reason.
+        </p>
+      )}
+
+      <p className="mt-6 text-sm text-muted">
+        Think this is a mistake? Contact your administrator.
+      </p>
+      <Link
+        to="/login"
+        className={`${buttonClass({ variant: "secondary" })} mt-6`}
+      >
+        Back to sign in
+      </Link>
+    </AuthLayout>
   );
 }
