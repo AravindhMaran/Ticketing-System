@@ -3,12 +3,19 @@ from sqlalchemy.orm import Session
 
 from config.settings import Settings, settings
 from database.database import DatabaseManager, db_manager
-from models import AccountStatus, Base, Role, User
+from models import AccountStatus, Base, Category, Role, User
 from utils.logger import app_logger
 
 
 class DatabaseSeeder:
     DEFAULT_ROLES: list[str] = ["Admin", "Employee", "Support"]
+    DEFAULT_CATEGORIES: list[tuple[str, int]] = [
+        ("Access & Accounts", 60),
+        ("Network", 120),
+        ("Software", 240),
+        ("Hardware", 480),
+        ("Other", 480),
+    ]
 
     def __init__(self, manager: DatabaseManager, app_settings: Settings) -> None:
         self.manager = manager
@@ -61,6 +68,25 @@ class DatabaseSeeder:
                 f"Initial Admin '{self.settings.INITIAL_ADMIN_EMAIL}' already exists; skipping."
             )
 
+    def seed_categories(self, db: Session) -> None:
+        existing_category = db.scalar(select(Category.category_id).limit(1))
+        if existing_category is not None:
+            app_logger.debug("Categories already exist; skipping category seeding.")
+            return
+
+        for name, sla_minutes in self.DEFAULT_CATEGORIES:
+            category = Category(
+                name=name,
+                sla_minutes=sla_minutes,
+                created_by="SYSTEM",
+                modified_by="SYSTEM",
+                is_active=True,
+            )
+            db.add(category)
+            app_logger.info(
+                f"Seeded default category: '{name}' ({sla_minutes} mins)."
+            )
+
     def run(self) -> None:
         app_logger.info("Starting database initialization and seeding...")
         Base.metadata.create_all(bind=self.manager.engine)
@@ -68,6 +94,7 @@ class DatabaseSeeder:
             try:
                 roles_map = self.seed_roles(db)
                 self.seed_initial_admin(db, roles_map["Admin"])
+                self.seed_categories(db)
                 db.commit()
                 app_logger.info("Database initialization and seeding completed.")
             except Exception as exc:

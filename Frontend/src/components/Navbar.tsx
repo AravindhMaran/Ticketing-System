@@ -1,20 +1,9 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { useLogout } from "../features/auth/useLogout";
 import { NotificationBell } from "../features/notifications/NotificationBell";
-import { apiClient } from "../lib/apiClient";
 import type { User } from "../types/auth.types";
 
 export function Navbar({ user }: { user: User }) {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-
-  const logoutMutation = useMutation({
-    mutationFn: () => apiClient.post("/auth/logout"),
-    onSuccess: () => {
-      queryClient.clear();
-      navigate("/login", { replace: true });
-    },
-  });
+  const logoutMutation = useLogout();
 
   return (
     <header className="border-b border-gray-200 bg-white">
@@ -29,7 +18,7 @@ export function Navbar({ user }: { user: User }) {
         </div>
 
         <div className="flex items-center gap-4">
-          {user.role_name === "Admin" && <NotificationBell />}
+          <NotificationBell />
           <div className="text-right text-sm">
             <p className="font-medium text-gray-900">{user.name}</p>
             <p className="text-xs text-gray-500">

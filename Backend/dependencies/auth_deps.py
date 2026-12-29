@@ -78,6 +78,40 @@ class AuthDependencies:
             )
         return current_user
 
+    def require_employee(
+        self,
+        session_id: str | None = Cookie(default=None, alias=SESSION_COOKIE_NAME),
+        db: Session = Depends(db_manager.get_session),
+    ) -> User:
+        current_user = self.get_current_active_user(session_id=session_id, db=db)
+        if current_user.role_name != "Employee":
+            app_logger.warning(
+                f"Forbidden Employee access attempt by '{current_user.email}' (role='{current_user.role_name}')."
+            )
+            raise CustomAppException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                error_code="EMPLOYEE_REQUIRED",
+                message="Employee privileges are required for this action.",
+            )
+        return current_user
+
+    def require_support(
+        self,
+        session_id: str | None = Cookie(default=None, alias=SESSION_COOKIE_NAME),
+        db: Session = Depends(db_manager.get_session),
+    ) -> User:
+        current_user = self.get_current_active_user(session_id=session_id, db=db)
+        if current_user.role_name != "Support":
+            app_logger.warning(
+                f"Forbidden Support access attempt by '{current_user.email}' (role='{current_user.role_name}')."
+            )
+            raise CustomAppException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                error_code="SUPPORT_REQUIRED",
+                message="Support privileges are required for this action.",
+            )
+        return current_user    
+
     def get_pending_registration_data(
         self,
         pending_registration: str | None = Cookie(

@@ -9,6 +9,9 @@ data/*.db-journal
 data/*.db-wal
 data/*.db-shm
 
+# Uploaded Ticket Images
+uploads/
+
 # Application Logs
 logs/
 *.log

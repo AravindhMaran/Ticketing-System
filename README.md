@@ -1,4 +1,4 @@
-# Ticketing System — Auth & Onboarding Module
+# Ticketing System
 
 A full-stack role-based user onboarding and authentication system built with **FastAPI**, **React (TypeScript + Vite)**, and **SQLite**. Users authenticate exclusively via **Google SSO**, submit a one-time registration with their Employee ID and Department/Role, and await **Admin approval** before accessing their respective dashboards (`Admin`, `Employee`, or `Support`).
 
@@ -65,7 +65,7 @@ Ticketing System/
 
 - **Python 3.14+**
 - **Node.js 22+**
-- **Google Cloud OAuth Credentials:** Client ID and Client Secret with `http://localhost:8000/api/v1/auth/google/callback` added under *Authorised redirect URIs*.
+- **Google Cloud OAuth Credentials:** Client ID and Client Secret with `http://localhost:8000/api/v1/auth/google/callback` added under _Authorised redirect URIs_.
 - **Google SMTP Credentials:** A Gmail account with 2-Step Verification enabled and a 16-character App Password.
 
 ---
@@ -119,6 +119,7 @@ npm run dev
 ## Resetting the Database
 
 To start with a clean database:
+
 1. Stop the FastAPI server (`CTRL+C`).
 2. Delete `Backend/data/app.db`.
 3. Restart `uvicorn main:app --reload` — the tables, default roles (`Admin`, `Employee`, `Support`), and initial Admin account will be recreated automatically.

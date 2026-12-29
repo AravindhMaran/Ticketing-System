@@ -15,11 +15,13 @@ export class ApiError extends Error {
 }
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const isFormData = options.body instanceof FormData;
+
   const response = await fetch(`/api/v1${endpoint}`, {
     ...options,
     credentials: "include",
     headers: {
-      "Content-Type": "application/json",
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...options.headers,
     },
   });
@@ -48,13 +50,12 @@ export const apiClient = {
   post: <T>(endpoint: string, body?: unknown) =>
     request<T>(endpoint, {
       method: "POST",
-      body: body ? JSON.stringify(body) : undefined,
+      body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
     }),
   patch: <T>(endpoint: string, body?: unknown) =>
     request<T>(endpoint, {
       method: "PATCH",
       body: body ? JSON.stringify(body) : undefined,
     }),
-  // Helper for HTTP DELETE requests
   delete: <T>(endpoint: string) => request<T>(endpoint, { method: "DELETE" }),
 };

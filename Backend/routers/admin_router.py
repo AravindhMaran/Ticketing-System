@@ -2,7 +2,6 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from database.database import db_manager
-from dependencies.auth_deps import AuthDependencies
 from models.user import AccountStatus, User
 from schemas.admin import UserApproveResponse, UserRejectRequest, UserRejectResponse, UserDeleteResponse
 from schemas.user import UserAdminListItem, UserResponse
@@ -50,8 +49,15 @@ class AdminRouter:
         db: Session = Depends(db_manager.get_session),
     ) -> list[UserAdminListItem]:
         admin_service = AdminService(db)
-        users = admin_service.get_users(status_filter=status)
-        return [UserAdminListItem.model_validate(u) for u in users]
+        users, active_support_ids = admin_service.get_users(status_filter=status)
+        items: list[UserAdminListItem] = []
+        for user in users:
+            item = UserAdminListItem.model_validate(user)
+            item.has_active_ticket = (
+                user.role_name == "Support" and user.user_id in active_support_ids
+            )
+            items.append(item)
+        return items
 
     async def approve_user(
         self,
@@ -110,3 +116,4 @@ class AdminRouter:
             message="User deleted successfully",
             user_id=deleted_user.user_id,
         )
+    

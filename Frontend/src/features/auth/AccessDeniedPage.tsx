@@ -27,7 +27,7 @@ export function AccessDeniedPage() {
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
       {/* Ticket-style card: the decision on top, the next step on the stub below */}
       <div className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white shadow-sm">
-        <div className="px-6 pb-7 pt-8 sm:px-9">
+        <div className="px-9 pb-7 pt-8">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -71,7 +71,7 @@ export function AccessDeniedPage() {
           <div className="absolute -right-3 h-6 w-6 rounded-full border border-gray-200 bg-gray-50 [clip-path:inset(0_calc(50%-1px)_0_0)]" />
         </div>
 
-        <div className="flex flex-col gap-5 px-6 pb-8 pt-5 sm:flex-row sm:items-center sm:justify-between sm:px-9">
+        <div className="flex items-center justify-between gap-5 px-9 pb-8 pt-5">
           <p className="text-sm leading-relaxed text-gray-600">
             Think this is a mistake? Contact your administrator.
           </p>

@@ -7,7 +7,7 @@ from utils.logger import app_logger
 
 class Settings(BaseSettings):
     # App
-    APP_NAME: str = "Ticketing System - Auth & Onboarding"
+    APP_NAME: str = "Ticketing System"
     API_V1_PREFIX: str = "/api/v1"
     FRONTEND_URL: str = "http://localhost:5173"
     SECRET_KEY: str
@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     INITIAL_ADMIN_NAME: str = "System Admin"
     INITIAL_ADMIN_EMAIL: str = "admin@company.com"
     INITIAL_ADMIN_EMP_ID: str = "EMP001"
+
+    # Ticket Uploads
+    UPLOAD_DIR: str = "uploads/tickets"
+    MAX_IMAGE_SIZE_BYTES: int = 5 * 1024 * 1024
+    ALLOWED_IMAGE_TYPES: tuple[str, ...] = ("image/jpeg", "image/png", "image/webp")
 
     model_config = SettingsConfigDict(
         env_file=".env",

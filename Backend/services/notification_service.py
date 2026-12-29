@@ -2,7 +2,7 @@ from fastapi import status
 from sqlalchemy.orm import Session
 
 from models.notification import Notification
-from models.user import User
+from models.user import AccountStatus, User
 from repositories.notification_repository import NotificationRepository
 from repositories.user_repository import UserRepository
 from utils.exceptions import CustomAppException
@@ -35,6 +35,36 @@ class NotificationService:
             )
         app_logger.info(f"Added notification '{title}' for {len(admins)} admins.")
         return len(admins)
+
+    def notify_user(
+        self,
+        recipient: User,
+        title: str,
+        message: str,
+        created_by: str = "SYSTEM",
+    ) -> None:
+        """
+        Adds one unread notification for a single user.
+        Flushes without committing, so the caller commits it with its own change.
+        """
+        if recipient.account_status != AccountStatus.APPROVED.value:
+            app_logger.debug(
+                f"Skipped notification '{title}' for user_id={recipient.user_id}, who cannot sign in."
+            )
+            return
+
+        self.notification_repo.add(
+            Notification(
+                recipient_id=recipient.user_id,
+                title=title,
+                message=message,
+                created_by=created_by,
+                modified_by=created_by,
+            )
+        )
+        app_logger.info(
+            f"Added notification '{title}' for user_id={recipient.user_id}."
+        )
 
     def get_notifications(self, recipient: User) -> tuple[list[Notification], int]:
         """Returns the latest notifications and the total unread count."""

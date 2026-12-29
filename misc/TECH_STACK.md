@@ -1,6 +1,6 @@
 # Tech Stack
 
-Ticketing System (User Onboarding & Role Management Module): users sign in via Google SSO, complete a one-time registration with their Employee ID and Department/Role, and await Admin approval before accessing their respective dashboards.
+Ticketing System: users sign in via Google SSO, complete a one-time registration with their Employee ID and Department/Role, and await Admin approval before accessing their respective dashboards. Employees raise tickets, Support resolves them, and Admins manage users and follow overdue tickets.
 
 **Status:** in use. Backend versions are pinned in `Backend/requirements.txt`. Frontend versions are the ones installed from `Frontend/package-lock.json`.
 
@@ -12,6 +12,7 @@ Ticketing System (User Onboarding & Role Management Module): users sign in via G
 | Frontend | React, TypeScript, Vite |
 | Database | SQLite, through SQLAlchemy |
 | Login | Google Sign-In (OpenID Connect / SSO) |
+| Ticket images | Files in `Backend/uploads/tickets` |
 | Email Notifications | Google SMTP / `aiosmtplib` (Approval confirmation and rejection feedback emails) |
 
 ## Backend
@@ -20,9 +21,10 @@ Ticketing System (User Onboarding & Role Management Module): users sign in via G
 |---|---|---|---|
 | FastAPI | 0.168.4 | MIT | REST API and routing |
 | Uvicorn | 0.58.0 | BSD-3-Clause | Running the ASGI server |
-| SQLAlchemy | 2.1.10 | MIT | Database models (`Users`, `Roles`, `Feedbacks`, `Notifications`), relationships, and audit columns |
+| SQLAlchemy | 2.1.10 | MIT | Database models (`Users`, `Roles`, `Feedbacks`, `Notifications`, `Categories`, `Tickets`), relationships, and audit columns |
 | Pydantic | 2.14.4 | MIT | Validating registration payloads, employee IDs, and API responses |
 | pydantic-settings | 2.16.4 | MIT | Loading Google OAuth credentials, SMTP settings, and secrets from `.env` |
+| python-multipart | 0.0.32 | Apache-2.0 | Reading the Raise a Ticket form and its image upload |
 | email-validator | 2.2.0 | Unlicense | Checking email addresses in API responses (Pydantic `EmailStr`) |
 
 ### Login & Security
@@ -53,7 +55,7 @@ Ticketing System (User Onboarding & Role Management Module): users sign in via G
 | TypeScript | 5.9.3 | Apache-2.0 | Type checking |
 | Vite | 6.4.6 | MIT | Development server and production builds |
 | React Router | 8.5.5 | MIT | Role-based page navigation (`/admin`, `/support`, `/employee`) |
-| TanStack Query | 5.108.9 | MIT | Fetching roles and users, caching the signed-in user, and checking for new notifications every 30 seconds |
+| TanStack Query | 5.108.9 | MIT | Fetching data from the backend, caching the signed-in user, and checking for new notifications and ticket updates every 30 seconds |
 | Tailwind CSS | 4.3.5 | MIT | Styling |
 
 Supporting packages: `@vitejs/plugin-react`, `@tailwindcss/vite`, `@types/react`, and `@types/react-dom`.

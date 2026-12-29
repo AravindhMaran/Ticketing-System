@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Navbar } from "../../components/Navbar";
 import { apiClient } from "../../lib/apiClient";
 import type { User } from "../../types/auth.types";
+import { OverdueTicketsTable } from "../admin/OverdueTicketsTable";
 import { UserApprovalTable } from "../admin/UserApprovalTable";
 
 export function AdminDashboard() {
@@ -19,7 +20,10 @@ export function AdminDashboard() {
         <h1 className="mb-6 text-2xl font-bold text-gray-900">
           Admin Dashboard
         </h1>
-        <UserApprovalTable />
+        <div className="space-y-8">
+          <UserApprovalTable />
+          <OverdueTicketsTable />
+        </div>
       </main>
     </div>
   );

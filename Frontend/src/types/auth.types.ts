@@ -21,6 +21,7 @@ export interface UserAdminListItem extends User {
   modified_at: string;
   modified_by: string;
   rejection_reason: string | null;
+  has_active_ticket: boolean;
 }
 
 export interface UserRegisterPayload {

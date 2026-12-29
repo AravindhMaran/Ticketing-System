@@ -38,11 +38,11 @@ class NotificationRouter:
 
     def list_notifications(
         self,
-        admin_user: User = Depends(auth_deps.require_admin),
+        current_user: User = Depends(auth_deps.get_current_active_user),
         db: Session = Depends(db_manager.get_session),
     ) -> NotificationListResponse:
         notifications, unread_count = NotificationService(db).get_notifications(
-            recipient=admin_user
+            recipient=current_user
         )
         return NotificationListResponse(
             unread_count=unread_count,
@@ -54,21 +54,21 @@ class NotificationRouter:
     def mark_read(
         self,
         notification_id: int,
-        admin_user: User = Depends(auth_deps.require_admin),
+        current_user: User = Depends(auth_deps.get_current_active_user),
         db: Session = Depends(db_manager.get_session),
     ) -> NotificationResponse:
         notification = NotificationService(db).mark_read(
             notification_id=notification_id,
-            recipient=admin_user,
+            recipient=current_user,
         )
         return NotificationResponse.model_validate(notification)
 
     def mark_all_read(
         self,
-        admin_user: User = Depends(auth_deps.require_admin),
+        current_user: User = Depends(auth_deps.get_current_active_user),
         db: Session = Depends(db_manager.get_session),
     ) -> NotificationReadAllResponse:
-        updated_count = NotificationService(db).mark_all_read(recipient=admin_user)
+        updated_count = NotificationService(db).mark_all_read(recipient=current_user)
         return NotificationReadAllResponse(
             message="All notifications marked as read.",
             updated_count=updated_count,

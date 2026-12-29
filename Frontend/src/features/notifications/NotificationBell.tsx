@@ -27,12 +27,16 @@ export function NotificationBell() {
   const notifications = data?.notifications ?? [];
   const unreadCount = data?.unread_count ?? 0;
 
-  // When something new arrives, refresh the Admin table so it matches the bell
+  // When something new arrives, refresh the page's list so it matches the bell.
+  // Only the list on screen is refetched, so this is safe for every role.
   useEffect(() => {
     if (!data) return;
     const latestId = data.notifications[0]?.notification_id ?? 0;
     if (latestIdRef.current !== null && latestId > latestIdRef.current) {
       queryClient.invalidateQueries({ queryKey: ["adminUsers"] });
+      queryClient.invalidateQueries({ queryKey: ["overdueTickets"] });
+      queryClient.invalidateQueries({ queryKey: ["myTickets"] });
+      queryClient.invalidateQueries({ queryKey: ["supportTickets"] });
     }
     latestIdRef.current = latestId;
   }, [data, queryClient]);

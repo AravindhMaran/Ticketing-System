@@ -5,7 +5,7 @@ import type {
   AccountStatus,
   UserAdminListItem,
   UserApproveResponse,
-  UserDeleteResponse, 
+  UserDeleteResponse,
   UserRejectPayload,
   UserRejectResponse,
 } from "../../types/auth.types";
@@ -357,6 +357,12 @@ export function UserApprovalTable() {
               ({deleteTarget.email})? They will lose access to the system and
               will no longer appear in this list.
             </p>
+
+            {deleteTarget.has_active_ticket && (
+              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-800">
+                This user has 1 active ticket. It will be reassigned.
+              </div>
+            )}
 
             {/* Displays backend error message if deletion fails */}
             {deleteMutation.isError && (

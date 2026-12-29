@@ -22,3 +22,4 @@ class UserAdminListItem(UserResponse):
     modified_at: datetime
     modified_by: str
     rejection_reason: str | None = None
+    has_active_ticket: bool = False
